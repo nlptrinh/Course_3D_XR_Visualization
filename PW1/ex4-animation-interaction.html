@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, user-scalable=yes"
+    />
+    <title>PW1 - Exercise 4</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <script async src="https://unpkg.com/es-module-shims@1.3.6/dist/es-module-shims.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.182.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.182.0/examples/jsm/",
+          "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.20/+esm"
+        }
+      }
+    </script>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import GUI from 'lil-gui';
+      // EXERCISE 1: KITCHEN SCENE
+      // Exercise 1 - Task 1: Scene initialization
+      var scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xcccccc);
+
+      // Basic sizes. If roomSize is 8, the floor goes from -4 to +4.
+      var roomSize = 8;
+      var wallHeight = 3;
+      var wallThickness = 0.2;
+
+      var counterWidth = 4;
+      var counterHeight = 1;
+      var counterDepth = 1.4;
+      var counterZ = -2.2;
+      var counterTopY = counterHeight;
+
+      var cupTopRadius = 0.25;
+      var cupBottomRadius = 0.2;
+      var cupHeight = 0.5;
+      var cupX = -counterWidth / 5;
+      var cupZ = counterZ + counterDepth / 7;
+
+      var plateRadius = 0.55;
+      var plateHeight = 0.08;
+      var plateX = counterWidth / 5;
+      var plateZ = counterZ - counterDepth / 14;
+      var cylinderSegments = 32;
+
+      var aspect = window.innerWidth / window.innerHeight;
+      var camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 1000);
+      // The camera is placed in front of the room on the +Z side.
+      // It is looking at the top of the counter.
+      camera.position.set(0, wallHeight, roomSize);
+      camera.lookAt(0, counterHeight, counterZ);
+
+      var renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.body.appendChild(renderer.domElement);
+
+      // EXERCISE 4: ANIMATION AND INTERACTION
+      // Exercise 4 - Task 2: Camera Controls
+      // OrbitControls let the user rotate around the robot and inspect the hierarchy.
+      var controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 1.2, -1);
+      controls.update();
+
+      // EXERCISE 3: LIGHTING AND SHADOWS
+      // Exercise 3 - Task 1: Ambient Light - soft AmbientLight to prevent pitch-black shadows.
+      var ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+      scene.add(ambientLight);
+
+      // Exercise 3 - Task 2: Main Light Source - a ceiling lamp above the kitchen counter.
+      // It casts shadows onto the counter, floor, and surrounding objects.
+      var ceilingLight = new THREE.SpotLight(0xfff4dd, 2.8, 12, Math.PI / 5, 0.4, 1.2);
+      ceilingLight.position.set(0, wallHeight + 2.2, counterZ + 0.2);
+      ceilingLight.target.position.set(0, counterTopY, counterZ);
+      ceilingLight.castShadow = true;
+
+      // Shadow map size controls the shadow resolution.
+      // Bias helps reduce small shadow artifacts.
+      ceilingLight.shadow.mapSize.width = 1024;
+      ceilingLight.shadow.mapSize.height = 1024;
+      ceilingLight.shadow.bias = -0.0005;
+      scene.add(ceilingLight);
+      scene.add(ceilingLight.target);
+
+      // Small fill light from the front so the robot shape remains readable.
+      var fillLight = new THREE.DirectionalLight(0xddeeff, 0.35);
+      fillLight.position.set(3, 4, roomSize / 2);
+      scene.add(fillLight);
+
+      // Exercise 3 - Task 3: Material Properties
+      // Define material for the wooden floor, wall and counter.
+      var woodFloorMaterial = new THREE.MeshStandardMaterial({
+        color: 0x9b6a3c,
+        roughness: 0.2
+      });
+      var wallMaterial = new THREE.MeshStandardMaterial({ color: 0xf2eadf });
+      var counterMaterial = new THREE.MeshStandardMaterial({ color: 0x7d8f86 });
+
+      var floor = new THREE.Mesh(new THREE.PlaneGeometry(roomSize, roomSize), woodFloorMaterial);
+      floor.rotation.x = -Math.PI / 2;
+
+      // Exercise 3 - Task 4: Shadow Receiving
+      // The floor receives shadows from the robot and objects.
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      var backWall = new THREE.Mesh(new THREE.BoxGeometry(roomSize, wallHeight, wallThickness), wallMaterial);
+      backWall.position.set(0, wallHeight / 2, -roomSize / 2);
+
+      // Walls receive shadows, helping show depth in the room.
+      backWall.receiveShadow = true;
+      scene.add(backWall);
+
+      var leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThickness, wallHeight, roomSize), wallMaterial);
+      leftWall.position.set(-roomSize / 2, wallHeight / 2, 0);
+
+      // The left wall also receives shadows.
+      leftWall.receiveShadow = true;
+      scene.add(leftWall);
+
+      // Exercise 1 - Task 3: Workplan : kitchen counter
+      var counter = new THREE.Mesh(new THREE.BoxGeometry(counterWidth, counterHeight, counterDepth), counterMaterial);
+      counter.position.set(0, counterHeight / 2, counterZ);
+
+      // The counter casts and receives shadows.
+      counter.castShadow = true;
+      counter.receiveShadow = true;
+      scene.add(counter);
+
+      // Exercise 1 - Task 4: Objects
+      var cupMaterial = new THREE.MeshStandardMaterial({ color: 0x2f80ed });
+      var cup = new THREE.Mesh(new THREE.CylinderGeometry(cupTopRadius, cupBottomRadius, cupHeight, cylinderSegments), cupMaterial);
+      cup.position.set(cupX, counterTopY + cupHeight / 2, cupZ);
+
+      // The cup casts a shadow onto the counter.
+      cup.castShadow = true;
+      cup.userData.interactable = true;
+      scene.add(cup);
+
+      var plateMaterial = new THREE.MeshStandardMaterial({ color: 0xfff7e6 });
+      var plate = new THREE.Mesh(new THREE.CylinderGeometry(plateRadius, plateRadius, plateHeight, cylinderSegments), plateMaterial);
+      plate.position.set(plateX, counterTopY + plateHeight / 2, plateZ);
+
+      // The plate casts and receives shadows.
+      plate.castShadow = true;
+      plate.receiveShadow = true;
+      plate.userData.interactable = true;
+      scene.add(plate);
+
+      // EXERCISE 2: HUMANOID ROBOT
+      // Exercise 2 - Task 1: Root Node - initial robot position
+      var robotX = 0;
+      var robotY = 0;
+      var robotZ = 0;
+      var robotRotationY = -0.35;
+      var shoulderSideAngleZ = -0.25;
+      var shoulderRestAngleX = 0.45;
+      var elbowRestAngleX = 0.65;
+
+      // Wheeled dimensions.
+      var baseTopRadius = 0.45;
+      var baseBottomRadius = 0.55;
+      var baseHeight = 0.35;
+      var baseSegments = cylinderSegments;
+
+      // Torso - body dimensions.
+      var torsoWidth = 0.75;
+      var torsoHeight = 1.2;
+      var torsoDepth = 0.35;
+
+      // Head dimensions.
+      var headWidth = 0.45;
+      var headHeight = 0.35;
+      var headDepth = 0.35;
+
+      // Joints - visible spheres at the pivots.
+      var shoulderRadius = 0.12;
+      var elbowRadius = 0.1;
+      var wristRadius = 0.08;
+
+      // Upper arm dimensions
+      var upperArmWidth = 0.08;
+      var upperArmLength = 0.75;
+      var upperArmDepth = 0.18;
+
+      // Forearm dimensions
+      var forearmWidth = 0.16;
+      var forearmLength = 0.65;
+      var forearmDepth = 0.16;
+
+      // Hand and finger dimensions
+      var handWidth = 0.22;
+      var handHeight = 0.16;
+      var handDepth = 0.1;
+
+      // Temporary AxesHelper sizes for visual debugging
+      var robotAxesSize = 0.5;
+      var torsoAxesSize = 0.45;
+      var shoulderAxesSize = 0.35;
+      var elbowAxesSize = 0.3;
+      var handAxesSize = 0.25;
+
+      // Derived robot positions. These keep the body parts connected.
+      // The base sits on the floor, so its center is half its height above Y=0.
+      var baseY = baseHeight / 2;
+
+      // The torso group starts at the top of the base.
+      var torsoY = baseHeight;
+
+      // Meshes are centered by default, so the torso mesh moves up by half its height.
+      var torsoMeshY = torsoHeight / 2;
+
+      // The head is placed on top of the torso.
+      var headY = torsoHeight + headHeight / 2;
+
+      // The shoulder pivot is just outside the torso, near the top.
+      var shoulderX = torsoWidth / 2 + shoulderRadius;
+      var shoulderY = torsoHeight - shoulderRadius;
+
+      // The elbow pivot is at the lower end of the upper arm.
+      var elbowY = -upperArmLength;
+
+      // The wrist/hand pivot is at the lower end of the forearm.
+      var handY = -forearmLength;
+
+      // Robot materials.
+      var robotMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa6b2, roughness: 0.45 });
+      var jointMaterial = new THREE.MeshStandardMaterial({ color: 0x4f5d75, roughness: 0.4 });
+      var handMaterial = new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.5 });
+
+      // Helper function for box-shaped robot parts.
+      function createBox(width, height, depth, material) {
+        var mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      // Helper function for visible joint spheres.
+      function createJoint(radius) {
+        var joint = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 16), jointMaterial);
+        joint.castShadow = true;
+        return joint;
+      }
+
+      // Helper function for arm segments.
+      // The geometry is shifted down so the group's origin stays at the joint.
+      function createArmPart(width, length, depth, material) {
+        var geometry = new THREE.BoxGeometry(width, length, depth);
+        // Move the mesh down so the group origin stays at the joint/pivot.
+        geometry.translate(0, -length / 2, 0);
+        var armPart = new THREE.Mesh(geometry, material);
+        armPart.castShadow = true;
+        armPart.receiveShadow = true;
+        return armPart;
+      }
+
+      // Exercise 2 - Task 1: Root Node - all robot parts are children of this group.
+      var robot = new THREE.Group();
+      robot.position.set(robotX, robotY, robotZ);
+      robot.rotation.y = robotRotationY;
+      scene.add(robot);
+
+      // Exercise 2 - Task 1: Robot base - the bottom part of the robot.
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(baseTopRadius, baseBottomRadius, baseHeight, baseSegments), robotMaterial);
+      base.position.y = baseY;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      robot.add(base);
+
+      // Exercise 2 - Task 1: Torso group - child of the robot root.
+      var torso = new THREE.Group();
+      torso.position.y = torsoY;
+      robot.add(torso);
+
+      // Torso mesh: visual body box inside the torso group.
+      var torsoMesh = createBox(torsoWidth, torsoHeight, torsoDepth, robotMaterial);
+      torsoMesh.position.y = torsoMeshY;
+      torso.add(torsoMesh);
+
+      // Head: simple box placed above the torso.
+      var head = createBox(headWidth, headHeight, headDepth, robotMaterial);
+      head.position.y = headY;
+      torso.add(head);
+
+      // Exercise 2 - Task 2: Arm hierarchy - shoulder -> upperArm -> elbow -> forearm -> hand
+      // Exercise 2 - Task 2: Shoulder group - pivot point for the whole arm.
+      var shoulder = new THREE.Group();
+      shoulder.position.set(shoulderX, shoulderY, 0);
+      shoulder.rotation.z = shoulderSideAngleZ;
+      shoulder.rotation.x = shoulderRestAngleX;
+      torso.add(shoulder);
+
+      // Exercise 2 - Task 4: Temporary AxesHelper verifies the shoulder joint's local axes.
+      shoulder.add(createJoint(shoulderRadius));
+      // shoulder.add(new THREE.AxesHelper(shoulderAxesSize));
+
+      // Exercise 2 - Task 2: Upper arm group - child of shoulder, so shoulder rotation moves it.
+      var upperArm = new THREE.Group();
+      shoulder.add(upperArm);
+      upperArm.add(createArmPart(upperArmWidth, upperArmLength, upperArmDepth, robotMaterial));
+
+      // Exercise 2 - Task 2: Elbow group - child of upper arm and placed at the end of the upper arm.
+      var elbow = new THREE.Group();
+      elbow.position.y = elbowY;
+      elbow.rotation.x = elbowRestAngleX;
+      upperArm.add(elbow);
+
+      // Exercise 2 - Task 4: Temporary AxesHelper verifies the elbow joint's local axes.
+      elbow.add(createJoint(elbowRadius));
+      // elbow.add(new THREE.AxesHelper(elbowAxesSize));
+
+      // Exercise 2 - Task 2: Forearm group - child of elbow, so elbow rotation controls it.
+      var forearm = new THREE.Group();
+      elbow.add(forearm);
+      forearm.add(createArmPart(forearmWidth, forearmLength, forearmDepth, robotMaterial));
+
+      // Exercise 2 - Task 2: Hand group - child of forearm and placed at the wrist.
+      var hand = new THREE.Group();
+      hand.position.y = handY;
+      forearm.add(hand);
+
+      // Exercise 2 - Task 4: Temporary AxesHelper verifies the wrist/hand joint's local axes.
+      hand.add(createJoint(wristRadius));
+      // hand.add(new THREE.AxesHelper(handAxesSize));
+
+      // Exercise 2 - Task 4: Temporary AxesHelpers for the main robot roots/joints.
+      // robot.add(new THREE.AxesHelper(robotAxesSize));
+      // torso.add(new THREE.AxesHelper(torsoAxesSize));
+
+      // Exercise 3 - Task 5: GUI controls for material and light properties.
+      var gui = new GUI();
+
+      var lightSettings = {
+        ambientIntensity: ambientLight.intensity,
+        ceilingIntensity: ceilingLight.intensity,
+        ceilingDistance: ceilingLight.distance,
+        ceilingAngle: ceilingLight.angle,
+        ceilingPenumbra: ceilingLight.penumbra,
+        fillIntensity: fillLight.intensity
+      };
+
+      var materialSettings = {
+        robotColor: '#9aa6b2',
+        cupColor: '#2f80ed',
+        plateColor: '#fff7e6'
+      };
+
+      var animationSettings = {
+        animateArm: true,
+        speed: 1,
+        shoulderAngle: shoulder.rotation.x,
+        elbowAngle: elbow.rotation.x
+      };
+
+      var lightFolder = gui.addFolder('Lights');
+      lightFolder.add(lightSettings, 'ambientIntensity', 0, 2, 0.01).onChange(function (value) {
+        ambientLight.intensity = value;
+      });
+      lightFolder.add(lightSettings, 'ceilingIntensity', 0, 6, 0.01).onChange(function (value) {
+        ceilingLight.intensity = value;
+      });
+      lightFolder.add(lightSettings, 'ceilingDistance', 1, 20, 0.1).onChange(function (value) {
+        ceilingLight.distance = value;
+      });
+      lightFolder.add(lightSettings, 'ceilingAngle', 0.1, Math.PI / 2, 0.01).onChange(function (value) {
+        ceilingLight.angle = value;
+      });
+      lightFolder.add(lightSettings, 'ceilingPenumbra', 0, 1, 0.01).onChange(function (value) {
+        ceilingLight.penumbra = value;
+      });
+      lightFolder.add(lightSettings, 'fillIntensity', 0, 2, 0.01).onChange(function (value) {
+        fillLight.intensity = value;
+      });
+
+      var robotFolder = gui.addFolder('Robot Material');
+      robotFolder.addColor(materialSettings, 'robotColor').onChange(function (value) {
+        robotMaterial.color.set(value);
+      });
+      robotFolder.add(robotMaterial, 'roughness', 0, 1, 0.01);
+      robotFolder.add(jointMaterial, 'roughness', 0, 1, 0.01).name('joint roughness');
+
+      var objectsFolder = gui.addFolder('Object Materials');
+      objectsFolder.addColor(materialSettings, 'cupColor').name('cup color').onChange(function (value) {
+        cupMaterial.color.set(value);
+      });
+      objectsFolder.add(cupMaterial, 'roughness', 0, 1, 0.01).name('cup roughness');
+      objectsFolder.addColor(materialSettings, 'plateColor').name('plate color').onChange(function (value) {
+        plateMaterial.color.set(value);
+      });
+      objectsFolder.add(plateMaterial, 'roughness', 0, 1, 0.01).name('plate roughness');
+
+      // Exercise 4 - Task 3: GUI controls for shoulder and elbow angles
+      // Disable animation to manually pose the arm.
+      var animationFolder = gui.addFolder('Arm Animation');
+      animationFolder.add(animationSettings, 'animateArm').name('animate arm');
+      animationFolder.add(animationSettings, 'speed', 0.1, 4, 0.1).name('animation speed');
+      var shoulderController = animationFolder.add(animationSettings, 'shoulderAngle', -1.5, 1.5, 0.01).name('shoulder angle').onChange(function (value) {
+        animationSettings.animateArm = false;
+        shoulder.rotation.x = value;
+      });
+      var elbowController = animationFolder.add(animationSettings, 'elbowAngle', -0.5, 1.5, 0.01).name('elbow angle').onChange(function (value) {
+        animationSettings.animateArm = false;
+        elbow.rotation.x = value;
+      });
+
+      // Render loop
+      function render() {
+        requestAnimationFrame(render);
+        controls.update();
+
+        // Exercise 4 - Task 1: FK Animation
+        // Animate parent joints. Because of the hierarchy, rotating the shoulder moves
+        // the upper arm, elbow, forearm, and hand; rotating the elbow moves forearm/hand.
+        if (animationSettings.animateArm) {
+          var time = Date.now() * 0.001 * animationSettings.speed;
+          shoulder.rotation.x = shoulderRestAngleX + Math.sin(time) * 0.45;
+          elbow.rotation.x = elbowRestAngleX + Math.sin(time * 1.3) * 0.35;
+          animationSettings.shoulderAngle = shoulder.rotation.x;
+          animationSettings.elbowAngle = elbow.rotation.x;
+          shoulderController.updateDisplay();
+          elbowController.updateDisplay();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      render();
+    </script>
+  </body>
+</html>
